@@ -1,187 +1,84 @@
 <?php
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+
 session_start();
-
 if (!isset($_SESSION['usuario'])) {
-    header('Location: login.php');
+    header("Location: login.php");
     exit;
 }
 
-include 'conexion.php';
+include "conexion.php";
 
-if (!isset($_GET['id'])) {
-    header("Location: clientes.php");
-    exit;
-}
+$id = isset($_GET['id']) ? intval($_GET['id']) : 0;
+if ($id === 0) { die("Error: ID inválido."); }
 
-$id = $_GET['id'];
+// Obtener datos del cliente
+$consulta = $conexion->query("SELECT * FROM clientes WHERE id='$id'");
+if (!$consulta || $consulta->num_rows == 0) { die("Error: Cliente no encontrado."); }
+$cliente = $consulta->fetch_assoc();
 
-$sql = "
-SELECT *
-FROM clientes
-WHERE id = '$id'
-";
+// Obtener el historial reciente del cliente
+$historial = $conexion->query("SELECT h.*, u.usuario FROM historial_movimientos h 
+                               LEFT JOIN usuarios u ON h.usuario_id = u.id 
+                               WHERE h.cliente_id='$id' 
+                               ORDER BY h.fecha DESC LIMIT 10");
 
-$resultado = $conexion->query($sql);
-
-$cliente = $resultado->fetch_assoc();
+include "includes/header.php";
+include "menu.php";
 ?>
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
+<div class="contenido">
+    <div style="background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 25px;">
+        <h1 style="color: #0d6efd; margin: 0; font-size: 32px;">👤 <?php echo htmlspecialchars($cliente['nombre']); ?></h1>
+        <div style="margin-top: 10px; display: flex; gap: 20px; color: #555;">
+            <div>📞 <strong>Teléfono:</strong> <?php echo htmlspecialchars($cliente['telefono']); ?></div>
+            <div>📍 <strong>Dirección:</strong> <?php echo htmlspecialchars($cliente['direccion']); ?></div>
+        </div>
+    </div>
 
-<meta charset="UTF-8">
+    <div class="tarjetas-cliente" style="display: flex; gap: 20px; margin-bottom: 25px;">
+        <div class="tarjeta-cliente" style="flex: 1; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); text-align: center;">
+            <h4 style="margin: 0; color: #666;">💰 Deuda de dinero</h4>
+            <h2 style="margin: 10px 0 0 0; font-size: 36px; color: #0d6efd;">$<?php echo number_format($cliente['deuda_dinero'], 2, ',', '.'); ?></h2>
+        </div>
+        <div class="tarjeta-cliente" style="flex: 1; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); text-align: center;">
+            <h4 style="margin: 0; color: #666;">🧴 Envases adeudados</h4>
+            <h2 style="margin: 10px 0 0 0; font-size: 36px; color: #0d6efd;"><?php echo $cliente['deuda_envases']; ?></h2>
+        </div>
+    </div>
 
-<title>Ficha del Cliente</title>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px;">
+        <a href="registrar_entrega.php?id=<?php echo $id; ?>" style="background: #0d6efd; color: white; text-align: center; padding: 15px; border-radius: 10px; font-weight: bold; text-decoration: none;">🚚 Registrar Entrega</a>
+        <a href="registrar_pago.php?id=<?php echo $id; ?>" style="background: #0d6efd; color: white; text-align: center; padding: 15px; border-radius: 10px; font-weight: bold; text-decoration: none;">💵 Registrar Pago</a>
+        <a href="agregar_deuda.php?id=<?php echo $id; ?>" style="background: #0d6efd; color: white; text-align: center; padding: 15px; border-radius: 10px; font-weight: bold; text-decoration: none;">➕ Agregar Deuda</a>
+    </div>
 
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <div style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 25px;">
+        <h3 style="margin-top: 0; color: #333;">📝 Notas / Observaciones</h3>
+        <p style="color: #666; margin: 0;"><?php echo !empty($cliente['notas']) ? nl2br(htmlspecialchars($cliente['notas'])) : 'Sin anotaciones particulares.'; ?></p>
+    </div>
 
-</head>
+    <div style="background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+        <h3 style="margin-top: 0; margin-bottom: 20px; color: #333;">📜 Historial Reciente</h3>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+            <?php if ($historial && $historial->num_rows > 0) {
+                while ($mov = $historial->fetch_assoc()) { ?>
+                    <div style="padding: 12px; border-bottom: 1px solid #eee; font-size: 14px;">
+                        <span style="color: #999; font-weight: bold;"><?php echo $mov['fecha']; ?></span> | 
+                        <span style="background: #e2e8f0; padding: 3px 8px; border-radius: 4px; font-weight: bold; color: #4a5568; font-size: 12px;"><?php echo $mov['tipo_movimiento']; ?></span> 
+                        <p style="margin: 5px 0 0 0; color: #333; font-size: 15px;"><?php echo htmlspecialchars($mov['descripcion']); ?></p>
+                    </div>
+                <?php }
+            } else { ?>
+                <p style="color: #999; margin: 0;">Este cliente no registra ningún movimiento en el sistema todavía.</p>
+            <?php } ?>
+        </div>
+    </div>
 
-<?php include 'menu.php'; ?>
-<div class="container mt-4">
-
-<h1 class="mb-4">
-👤 Ficha del Cliente
-</h1>
-
-<div class="card mb-4">
-
-<div class="card-header">
-    <h3><?php echo $cliente['nombre']; ?></h3>
+    <div style="margin-top: 25px;">
+        <a href="clientes.php" style="background: #6c757d; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">⬅ Volver a Clientes</a>
+    </div>
 </div>
 
-<div class="card-body">
-
-<p>
-<strong>📞 Teléfono:</strong>
-<?php echo $cliente['telefono']; ?>
-</p>
-
-<p>
-<strong>📍 Dirección:</strong>
-<?php echo $cliente['direccion']; ?>
-</p>
-
-<p>
-<strong>💰 Debe dinero:</strong>
-$<?php echo $cliente['deuda_dinero']; ?>
-</p>
-
-<p>
-<strong>🧴 Debe envases:</strong>
-<?php echo $cliente['deuda_envases']; ?>
-</p>
-
-<p>
-<strong>📝 Notas:</strong>
-<?php echo $cliente['notas']; ?>
-</p>
-
-</div>
-
-</div>
-
-<div class="card mb-4">
-
-<div class="card-header">
-    📅 Días asignados
-</div>
-
-<div class="card-body">
-
-<?php
-
-$dias = $conexion->query("
-SELECT dias.nombre
-FROM cliente_dias
-INNER JOIN dias
-ON cliente_dias.dia_id = dias.id
-WHERE cliente_dias.cliente_id = '$id'
-");
-
-while($dia = $dias->fetch_assoc()) {
-
-    echo "<span class='badge bg-primary me-2'>";
-    echo $dia['nombre'];
-    echo "</span>";
-}
-?>
-
-</div>
-
-</div>
-
-<div class="card mb-4">
-
-<div class="card-header">
-    📜 Historial
-</div>
-
-<div class="card-body">
-
-<?php
-
-$historial = $conexion->query("
-SELECT *
-FROM historial_movimientos
-WHERE cliente_id = '$id'
-ORDER BY fecha DESC
-");
-
-while($mov = $historial->fetch_assoc()) {
-
-    echo "<div class='border rounded p-2 mb-2'>";
-
-    echo "<strong>";
-    echo $mov['fecha'];
-    echo "</strong>";
-
-    echo " - ";
-
-    echo $mov['tipo_movimiento'];
-
-    echo "<br>";
-
-    echo $mov['descripcion'];
-
-    echo "</div>";
-}
-?>
-
-</div>
-
-</div>
-
-<div class="d-grid gap-2">
-
-<a
-href="registrar_entrega.php?id=<?php echo $id; ?>"
-class="btn btn-success">
-🚚 Registrar Entrega
-</a>
-
-<a
-href="registrar_pago.php?id=<?php echo $id; ?>"
-class="btn btn-primary">
-💰 Registrar Pago
-</a>
-
-<a
-href="agregar_deuda.php?id=<?php echo $id; ?>"
-class="btn btn-warning">
-➕ Agregar Deuda
-</a>
-
-<a
-href="clientes.php"
-class="btn btn-secondary">
-⬅ Volver
-</a>
-
-</div>
-
-</div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+<?php include "includes/footer.php"; ?>

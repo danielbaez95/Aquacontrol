@@ -38,7 +38,7 @@ $resultado = $conexion->query($sql);
 
 </head>
 <body>
-<?php include 'menu.php'; ?>
+<?php include 'includes/menu.php'; ?>
 <div class="container mt-4">
 
 <h1>📜 Historial General</h1>

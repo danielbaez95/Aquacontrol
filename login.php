@@ -1,57 +1,103 @@
- <?php
+<?php
 session_start();
 include 'conexion.php';
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+$error = "";
+
+if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
     $usuario = $_POST['usuario'];
     $password = $_POST['password'];
 
-    $sql = "
-    SELECT * FROM usuarios
-    WHERE usuario='$usuario'
-    AND password='$password'
-    ";
-
+    $sql = "SELECT * FROM usuarios WHERE usuario='$usuario'";
     $resultado = $conexion->query($sql);
 
     if ($resultado->num_rows > 0) {
 
-        $datos = $resultado->fetch_assoc();
+        $fila = $resultado->fetch_assoc();
 
-        $_SESSION['usuario'] = $datos['usuario'];
-        $_SESSION['rol'] = $datos['rol'];
+        if ($password == $fila['password']) {
 
-        header('Location: panel.php');
-        exit;
+            $_SESSION['usuario'] = $fila['usuario'];
+            $_SESSION['rol'] = $fila['rol'];
+
+            header("Location: panel.php");
+            exit;
+
+        } else {
+
+            $error = "Contraseña incorrecta";
+
+        }
 
     } else {
 
-        echo "Usuario o contraseña incorrectos";
+        $error = "Usuario inexistente";
+
     }
+
 }
 ?>
 
-<h2>Login</h2>
+<!DOCTYPE html>
+<html lang="es">
 
-<form method="POST">
+<head>
 
-<input type="text"
-name="usuario"
-placeholder="Usuario"
-required>
+<meta charset="UTF-8">
 
-<br><br>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<input type="password"
-name="password"
-placeholder="Contraseña"
-required>
+<title>AquaControl</title>
 
-<br><br>
+<link rel="stylesheet" href="css/login.css">
 
-<button type="submit">
-Ingresar
-</button>
+</head>
 
-</form>
+<body>
+
+<div class="login">
+
+    <h1>💧 AquaControl</h1>
+
+    <h3>Sistema de Gestión de Repartos</h3>
+
+    <?php
+    if($error!=""){
+        echo "<div class='error'>$error</div>";
+    }
+    ?>
+
+    <form method="POST">
+
+        <input
+        type="text"
+        name="usuario"
+        placeholder="Usuario"
+        required>
+
+        <input
+        type="password"
+        name="password"
+        placeholder="Contraseña"
+        required>
+
+        <button>
+
+            Ingresar
+
+        </button>
+
+    </form>
+
+    <p class="pie">
+
+        AquaControl v2.0
+
+    </p>
+
+</div>
+
+</body>
+
+</html>

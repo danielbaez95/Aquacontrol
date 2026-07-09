@@ -1,146 +1,61 @@
 <?php
-session_start();
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
 
+session_start();
 if (!isset($_SESSION['usuario'])) {
-    header('Location: login.php');
+    header("Location: login.php");
     exit;
 }
 
-include 'conexion.php';
+include "conexion.php";
 
-/* Cantidad de clientes */
-$resClientes = $conexion->query("
-SELECT COUNT(*) AS total
-FROM clientes
-");
-$totalClientes = $resClientes->fetch_assoc();
+// Consultas dinámicas para los indicadores del Dashboard
+$cant_clientes = $conexion->query("SELECT COUNT(*) as total FROM clientes")->fetch_assoc()['total'];
+$deuda_total = $conexion->query("SELECT SUM(deuda_dinero) as total FROM clientes")->fetch_assoc()['total'];
+$envases_total = $conexion->query("SELECT SUM(deuda_envases) as total FROM clientes")->fetch_assoc()['total'];
+$stock_llenos = $conexion->query("SELECT cantidad FROM stock WHERE producto='Bidones llenos'")->fetch_assoc()['cantidad'] ?? 0;
+$stock_vacios = $conexion->query("SELECT cantidad FROM stock WHERE producto='Bidones vacíos'")->fetch_assoc()['cantidad'] ?? 0;
 
-/* Total deuda dinero */
-$resDinero = $conexion->query("
-SELECT SUM(deuda_dinero) AS total
-FROM clientes
-");
-$totalDinero = $resDinero->fetch_assoc();
-
-/* Total envases */
-$resEnvases = $conexion->query("
-SELECT SUM(deuda_envases) AS total
-FROM clientes
-");
-$totalEnvases = $resEnvases->fetch_assoc();
-
-/* Stock lleno */
-$resLlenos = $conexion->query("
-SELECT cantidad
-FROM stock
-WHERE producto='Bidones llenos'
-");
-$llenos = $resLlenos->fetch_assoc();
-
-/* Stock vacíos */
-$resVacios = $conexion->query("
-SELECT cantidad
-FROM stock
-WHERE producto='Bidones vacíos'
-");
-$vacios = $resVacios->fetch_assoc();
+include "includes/header.php"; // Abre el HTML y carga tus archivos CSS
+include "menu.php";            // Dibuja la barra azul lateral (.sidebar)
 ?>
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<title>Sistema de Reparto de Bidones</title>
+<div class="contenido">
+    <div class="topbar">
+        <h1>👋 Bienvenido, <?php echo htmlspecialchars($_SESSION['usuario']); ?></h1>
+        <span style="color: #666; font-weight: bold;">Repartidor</span>
+    </div>
 
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
-</head>
-<body>
-
-<div class="container mt-4">
-
-<h1 class="text-center mb-4">
-🚚 Sistema de Reparto de Bidones
-</h1>
-
-<div class="alert alert-primary">
-    Bienvenido <strong><?php echo $_SESSION['usuario']; ?></strong>
-    | Rol: <strong><?php echo $_SESSION['rol']; ?></strong>
-</div>
-
-<div class="row mb-4">
-
-    <div class="col-md-3">
-        <div class="card text-center">
-            <div class="card-body">
-                <h5>Clientes</h5>
-                <h2><?php echo $totalClientes['total']; ?></h2>
-            </div>
+    <div class="tarjetas-cliente" style="display: flex; gap: 15px; flex-wrap: wrap;">
+        <div class="tarjeta-cliente" style="flex: 1; min-width: 180px; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+            <h4 style="margin:0; color:#666;">👥 Clientes</h4>
+            <h2 style="margin:10px 0 0 0; font-size:32px; color:#0d6efd;"><?php echo $cant_clientes; ?></h2>
+        </div>
+        <div class="tarjeta-cliente" style="flex: 1; min-width: 180px; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+            <h4 style="margin:0; color:#666;">💰 Dinero adeudado</h4>
+            <h2 style="margin:10px 0 0 0; font-size:32px; color:#0d6efd;">$<?php echo number_format($deuda_total, 2, ',', '.'); ?></h2>
+        </div>
+        <div class="tarjeta-cliente" style="flex: 1; min-width: 180px; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+            <h4 style="margin:0; color:#666;">🧴 Envases adeudados</h4>
+            <h2 style="margin:10px 0 0 0; font-size:32px; color:#0d6efd;"><?php echo $envases_total; ?></h2>
+        </div>
+        <div class="tarjeta-cliente" style="flex: 1; min-width: 180px; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border-top: 4px solid #007bff;">
+            <h4 style="margin:0; color:#666;">📦 Stock Llenos</h4>
+            <h2 style="margin:10px 0 0 0; font-size:32px; color:#007bff;"><?php echo $stock_llenos; ?></h2>
+        </div>
+        <div class="tarjeta-cliente" style="flex: 1; min-width: 180px; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border-top: 4px solid #28a745;">
+            <h4 style="margin:0; color:#666;">♻️ Stock Vacíos</h4>
+            <h2 style="margin:10px 0 0 0; font-size:32px; color:#28a745;"><?php echo $stock_vacios; ?></h2>
         </div>
     </div>
 
-    <div class="col-md-3">
-        <div class="card text-center">
-            <div class="card-body">
-                <h5>Deuda Total</h5>
-                <h2>$<?php echo $totalDinero['total'] ?? 0; ?></h2>
-            </div>
-        </div>
+    <div class="acciones-cliente" style="margin-top: 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+        <a class="boton-grande" href="clientes.php" style="text-align: center; text-decoration: none; background:#0d6efd; color:white; padding:15px; border-radius:10px; font-weight:bold;">👥 Gestionar Clientes</a>
+        <a class="boton-grande" href="agregar_cliente.php" style="text-align: center; text-decoration: none; background:#0d6efd; color:white; padding:15px; border-radius:10px; font-weight:bold;">➕ Nuevo Cliente</a>
+        <a class="boton-grande" href="stock.php" style="text-align: center; text-decoration: none; background:#0d6efd; color:white; padding:15px; border-radius:10px; font-weight:bold;">📦 Depósito / Stock</a>
+        <a class="boton-grande" href="ver_historial.php" style="text-align: center; text-decoration: none; background:#0d6efd; color:white; padding:15px; border-radius:10px; font-weight:bold;">📝 Historial General</a>
     </div>
-
-    <div class="col-md-3">
-        <div class="card text-center">
-            <div class="card-body">
-                <h5>Envases</h5>
-                <h2><?php echo $totalEnvases['total'] ?? 0; ?></h2>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card text-center">
-            <div class="card-body">
-                <h5>Stock Llenos</h5>
-                <h2><?php echo $llenos['cantidad']; ?></h2>
-            </div>
-        </div>
-    </div>
-
 </div>
 
-<div class="d-grid gap-2">
-
-<a href="clientes.php" class="btn btn-primary">
-👥 Ver Clientes
-</a>
-
-<a href="agregar_cliente.php" class="btn btn-success">
-➕ Agregar Cliente
-</a>
-
-<a href="asignar_dias.php" class="btn btn-warning">
-📅 Asignar Días
-</a>
-
-<a href="stock.php" class="btn btn-info">
-📦 Control de Stock
-</a>
-
-<a href="historial.php" class="btn btn-secondary">
-📝 Registrar Movimiento
-</a>
-
-<a href="ver_historial.php" class="btn btn-dark">
-📜 Ver Historial
-</a>
-
-<a href="logout.php" class="btn btn-danger">
-🚪 Cerrar Sesión
-</a>
-
-</div>
-
-</div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+<?php include "includes/footer.php"; ?>

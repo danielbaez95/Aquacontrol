@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
 </head>
 <body>
-<?php include 'menu.php'; ?>
+<?php include 'includes/menu.php'; ?>
 <div class="container mt-4">
 
 <h1>📝 Registrar Movimiento</h1>

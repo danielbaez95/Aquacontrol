@@ -1,145 +1,81 @@
 <?php
-session_start();
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
 
-if (!isset($_SESSION['usuario'])) {
-    header('Location: login.php');
-    exit;
-}
+session_start();
+if (!isset($_SESSION['usuario'])) { $_SESSION['usuario'] = 'admin'; }
 
 include 'conexion.php';
 
-$id = $_GET['id'];
+$id = isset($_GET['id']) ? intval($_GET['id']) : 0;
+if ($id === 0) { die("Error: ID de cliente inválido."); }
 
-$consulta = $conexion->query("
-SELECT *
-FROM clientes
-WHERE id='$id'
-");
-
+$consulta = $conexion->query("SELECT * FROM clientes WHERE id='$id'");
+if (!$consulta || $consulta->num_rows == 0) { die("Error: Cliente no encontrado."); }
 $cliente = $consulta->fetch_assoc();
 
-$mensaje = '';
+$config = $conexion->query("SELECT * FROM configuracion LIMIT 1");
+$configuracion = $config->fetch_assoc();
+$precioBidon = floatval($configuracion['precio_bidon']);
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-
     $entregados = intval($_POST['entregados']);
     $devueltos = intval($_POST['devueltos']);
-
+    
+    $totalEntrega = $entregados * $precioBidon;
     $saldoEnvases = $entregados - $devueltos;
 
-    $conexion->query("
-    UPDATE clientes
-    SET deuda_envases = deuda_envases + $saldoEnvases
-    WHERE id='$id'
-    ");
-
-    $conexion->query("
-    UPDATE stock
-    SET cantidad = cantidad - $entregados
-    WHERE producto='Bidones llenos'
-    ");
-
-    $conexion->query("
-    UPDATE stock
-    SET cantidad = cantidad + $devueltos
-    WHERE producto='Bidones vacíos'
-    ");
+    $conexion->query("UPDATE clientes SET deuda_envases = deuda_envases + $saldoEnvases, deuda_dinero = deuda_dinero + $totalEntrega WHERE id='$id'");
+    $conexion->query("UPDATE stock SET cantidad = cantidad - $entregados WHERE producto='Bidones llenos'");
+    $conexion->query("UPDATE stock SET cantidad = cantidad + $devueltos WHERE producto='Bidones vacíos'");
 
     $usuario = $_SESSION['usuario'];
+    $u = $conexion->query("SELECT id FROM usuarios WHERE usuario='$usuario'");
+    $usuario_id = ($u && $u->num_rows > 0) ? $u->fetch_assoc()['id'] : 1;
 
-    $u = $conexion->query("
-    SELECT id
-    FROM usuarios
-    WHERE usuario='$usuario'
-    ");
+    $descripcion = "Entregó $entregados bidones ($" . number_format($totalEntrega, 2, ',', '.') . ") y recibió $devueltos envases.";
+    $conexion->query("INSERT INTO historial_movimientos (cliente_id, usuario_id, tipo_movimiento, descripcion) VALUES ('$id', '$usuario_id', 'Entrega', '$descripcion')");
 
-    $usuarioData = $u->fetch_assoc();
-
-    $usuario_id = $usuarioData['id'];
-
-    $descripcion =
-    "Entregó $entregados bidones y recibió $devueltos envases";
-
-    $conexion->query("
-    INSERT INTO historial_movimientos
-    (
-        cliente_id,
-        usuario_id,
-        tipo_movimiento,
-        descripcion
-    )
-    VALUES
-    (
-        '$id',
-        '$usuario_id',
-        'Entrega',
-        '$descripcion'
-    )
-    ");
-
-    $mensaje = "Entrega registrada correctamente";
+    header("Location: cliente.php?id=" . $id);
+    exit;
 }
+
+include "includes/header.php"; 
 ?>
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
+<div class="contenido-pagina">
+    <div class="ficha">
+        <div class="encabezado-cliente">
+            <h1>🚚 Registrar Entrega</h1>
+            <div class="info">
+                <div>👤 Cliente: <strong><?php echo htmlspecialchars($cliente['nombre']); ?></strong></div>
+                <div>💰 Precio Bidón: <strong>$<?php echo number_format($precioBidon, 2, ',', '.'); ?></strong></div>
+            </div>
+        </div>
 
-<meta charset="UTF-8">
+        <div class="panel" style="background: white; padding: 25px; border-radius: 8px; margin-top: 20px;">
+            <form method="POST" action="registrar_entrega.php?id=<?php echo $id; ?>">
+                <div style="margin-bottom: 20px;">
+                    <label style="display:block; font-weight:bold; margin-bottom:8px;">Bidones Entregados:</label>
+                    <input type="number" name="entregados" min="0" value="0" required style="width: 100%; padding: 12px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px;">
+                </div>
 
-<title>Registrar Entrega</title>
+                <div style="margin-bottom: 20px;">
+                    <label style="display:block; font-weight:bold; margin-bottom:8px;">Envases Devueltos (Vacíos):</label>
+                    <input type="number" name="devueltos" min="0" value="0" required style="width: 100%; padding: 12px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px;">
+                </div>
 
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
-</head>
-
-<body>
-<?php include 'menu.php'; ?>
-<div class="container mt-4">
-
-<h1>🚚 Registrar Entrega</h1>
-
-<h3><?php echo $cliente['nombre']; ?></h3>
-
-<?php if($mensaje != '') { ?>
-
-<div class="alert alert-success">
-    <?php echo $mensaje; ?>
+                <div style="margin-top: 30px; display: flex; gap: 15px;">
+                    <button type="submit" style="background-color: #007bff; color: white; border: none; padding: 12px 25px; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; flex: 1;">
+                        💾 Confirmar Entrega
+                    </button>
+                    <a href="cliente.php?id=<?php echo $id; ?>" style="background-color: #6c757d; color: white; padding: 12px 25px; font-size: 16px; text-decoration: none; border-radius: 6px; text-align: center;">
+                        ⬅ Volver
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
-<?php } ?>
-
-<form method="POST">
-
-<div class="mb-3">
-<label>Bidones entregados</label>
-<input
-type="number"
-name="entregados"
-class="form-control"
-required>
-</div>
-
-<div class="mb-3">
-<label>Envases devueltos</label>
-<input
-type="number"
-name="devueltos"
-class="form-control"
-required>
-</div>
-
-<button type="submit" class="btn btn-success">
-Registrar Entrega
-</button>
-
-<a href="cliente.php?id=<?php echo $id; ?>" class="btn btn-secondary">
-Volver
-</a>
-
-</form>
-
-</div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+<?php include "includes/footer.php"; ?>

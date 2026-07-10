@@ -1,99 +1,96 @@
 <?php
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+if (!isset($_SESSION['usuario'])) { header("Location: login.php"); exit; }
 
-session_start();
-if (!isset($_SESSION['usuario'])) {
-    header("Location: login.php");
+include 'conexion.php';
+
+// PROCESAR ACTUALIZACIÓN RÁPIDA DE ORDEN DE HOJA DE RUTA
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['guardar_orden'])) {
+    $cli_id = intval($_POST['cliente_id']);
+    $n_orden = intval($_POST['num_orden']);
+    $conexion->query("UPDATE clientes SET orden = $n_orden WHERE id = $cli_id");
+    
+    // Redirigir al mismo filtro para refrescar sin problemas
+    $red_dia = isset($_GET['dia']) ? "?dia=" . $_GET['dia'] : "";
+    header("Location: clientes.php" . $red_dia);
     exit;
 }
 
-include "conexion.php";
+$dia_filtro = isset($_GET['dia']) ? $_GET['dia'] : '';
 
-// Buscar clientes si se usa el buscador
-$buscar = isset($_GET['buscar']) ? $conexion->real_escape_string($_GET['buscar']) : '';
-if (!empty($buscar)) {
-    $resultado = $conexion->query("SELECT * FROM clientes WHERE nombre LIKE '%$buscar%' OR telefono LIKE '%$buscar%' ORDER BY nombre ASC");
+// NUEVO: Ordena primero por 'orden' numérico y secundario por abecedario
+if (!empty($dia_filtro)) {
+    $dia_filtro_escaped = $conexion->real_escape_string($dia_filtro);
+    $sql = "SELECT * FROM clientes WHERE dias_reparto LIKE '%$dia_filtro_escaped%' ORDER BY orden ASC, nombre ASC";
 } else {
-    $resultado = $conexion->query("SELECT * FROM clientes ORDER BY nombre ASC");
+    $sql = "SELECT * FROM clientes ORDER BY orden ASC, nombre ASC";
 }
-
-// Contadores rápidos para la parte superior de la tabla
-$cant_clientes = $conexion->query("SELECT COUNT(*) as total FROM clientes")->fetch_assoc()['total'];
-$deuda_total = $conexion->query("SELECT SUM(deuda_dinero) as total FROM clientes")->fetch_assoc()['total'];
-$envases_total = $conexion->query("SELECT SUM(deuda_envases) as total FROM clientes")->fetch_assoc()['total'];
+$resultado = $conexion->query($sql);
 
 include "includes/header.php";
-include "menu.php"; // Barra lateral azul de la raíz
+include "menu.php";
 ?>
 
 <div class="contenido">
-    <div class="topbar">
-        <h1>👥 Gestión de Clientes</h1>
+    
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 10px;">
+        <h1 style="margin: 0;">👥 Gestión de Clientes y Hoja de Ruta</h1>
         <div style="display: flex; gap: 10px;">
-            <a href="agregar_cliente.php" class="btn" style="background-color: #0d6efd; color: white; padding: 10px 20px; text-decoration: none; border-radius: 8px; font-weight: bold;">➕ Nuevo Cliente</a>
+            <a href="exportar_deudores.php" style="background: #198754; color: white; padding: 12px 20px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 15px;">📊 Exportar Deudores</a>
+            <a href="agregar_cliente.php" style="background: #0d6efd; color: white; padding: 12px 20px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 15px;">➕ Nuevo Cliente</a>
         </div>
     </div>
 
-    <div class="tarjetas-cliente" style="display: flex; gap: 15px; margin-bottom: 25px; flex-wrap: wrap;">
-        <div class="tarjeta-cliente" style="flex: 1; min-width: 150px; background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-            <h4 style="margin:0; color:#666; font-size:14px;">👥 Clientes</h4>
-            <h2 style="margin:5px 0 0 0; color:#0d6efd;"><?php echo $cant_clientes; ?></h2>
-        </div>
-        <div class="tarjeta-cliente" style="flex: 1; min-width: 150px; background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-            <h4 style="margin:0; color:#666; font-size:14px;">💰 Deuda Total</h4>
-            <h2 style="margin:5px 0 0 0; color:#0d6efd;">$<?php echo number_format($deuda_total, 2, ',', '.'); ?></h2>
-        </div>
-        <div class="tarjeta-cliente" style="flex: 1; min-width: 150px; background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-            <h4 style="margin:0; color:#666; font-size:14px;">🧴 Envases</h4>
-            <h2 style="margin:5px 0 0 0; color:#0d6efd;"><?php echo $envases_total; ?></h2>
-        </div>
+    <!-- Filtros por Día -->
+    <div style="background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); margin-bottom: 25px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <strong>📅 Hoja de Ruta:</strong>
+        <a href="clientes.php" style="padding: 6px 12px; border-radius: 6px; text-decoration: none; background: <?php echo empty($dia_filtro) ? '#0d6efd; color:white;' : '#edf2f7; color:#333;'; ?> font-weight: bold; font-size: 13px;">Todos</a>
+        <?php 
+        $dias_semana = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+        foreach ($dias_semana as $d) {
+            $activo = ($dia_filtro === $d);
+            echo "<a href='clientes.php?dia=$d' style='padding: 6px 12px; border-radius: 6px; text-decoration: none; background: ".($activo ? '#0d6efd; color:white;' : '#edf2f7; color:#333;')."; font-weight: bold; font-size: 13px;'>$d</a>";
+        }
+        ?>
     </div>
 
-    <div style="background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px;">
-        <form method="GET" action="clientes.php" style="display: flex; gap: 10px;">
-            <input type="text" name="buscar" value="<?php echo htmlspecialchars($buscar); ?>" placeholder="🔍 Buscar por nombre o teléfono..." style="flex: 1; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px;">
-            <button type="submit" style="background: #0d6efd; color: white; border: none; padding: 0 25px; border-radius: 8px; font-weight: bold; cursor: pointer;">Buscar</button>
-            <?php if (!empty($buscar)) { ?>
-                <a href="clientes.php" style="background: #6c757d; color: white; padding: 12px 20px; border-radius: 8px; text-decoration: none;">Limpiar</a>
-            <?php } ?>
-        </form>
-    </div>
-
-    <div style="background: white; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); overflow: hidden;">
+    <div style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
         <table style="width: 100%; border-collapse: collapse; text-align: left;">
-            <thead style="background: #0d6efd; color: white;">
-                <tr>
-                    <th style="padding: 15px;">ID</th>
-                    <th style="padding: 15px;">Cliente</th>
-                    <th style="padding: 15px;">Teléfono</th>
-                    <th style="padding: 15px;">Dirección</th>
-                    <th style="padding: 15px;">Dinero</th>
-                    <th style="padding: 15px;">Envases</th>
-                    <th style="padding: 15px; text-align: center;">Acciones</th>
+            <thead>
+                <tr style="background: #f8f9fa; border-bottom: 2px solid #edf2f7;">
+                    <th style="padding: 12px; width: 90px; text-align: center;">📍 Secuencia</th>
+                    <th style="padding: 12px;">Nombre</th>
+                    <th style="padding: 12px;">Dirección</th>
+                    <th style="padding: 12px;">Días de Visita</th>
+                    <th style="padding: 12px; text-align: right;">Deuda ($)</th>
+                    <th style="padding: 12px; text-align: center;">Acciones</th>
                 </tr>
             </thead>
             <tbody>
-                <?php if ($resultado->num_rows > 0) {
-                    while ($row = $resultado->fetch_assoc()) { 
-                        $color_dinero = $row['deuda_dinero'] > 0 ? '#dc3545' : '#28a745';
-                        $color_envases = $row['deuda_envases'] > 0 ? '#ffc107' : '#666';
-                ?>
+                <?php while ($row = $resultado->fetch_assoc()) { ?>
                     <tr style="border-bottom: 1px solid #eee;">
-                        <td style="padding: 15px; color: #777;"><?php echo $row['id']; ?></td>
-                        <td style="padding: 15px; font-weight: bold;"><?php echo htmlspecialchars($row['nombre']); ?></td>
-                        <td style="padding: 15px; color: #555;"><?php echo htmlspecialchars($row['telefono']); ?></td>
-                        <td style="padding: 15px; color: #555;"><?php echo htmlspecialchars($row['direccion']); ?></td>
-                        <td style="padding: 15px; font-weight: bold; color: <?php echo $color_dinero; ?>;">$<?php echo number_format($row['deuda_dinero'], 2, ',', '.'); ?></td>
-                        <td style="padding: 15px; font-weight: bold; color: <?php echo $color_envases; ?>;"><?php echo $row['deuda_envases']; ?></td>
-                        <td style="padding: 15px; text-align: center; display: flex; gap: 8px; justify-content: center;">
-                            <a href="cliente.php?id=<?php echo $row['id']; ?>" style="background: #0d6efd; color: white; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 13px;">👁️ Ver Ficha</a>
+                        
+                        <!-- Columna para definir la secuencia cuadra por cuadra -->
+                        <td style="padding: 12px; text-align: center;">
+                            <form method="POST" action="clientes.php<?php echo !empty($dia_filtro) ? '?dia='.$dia_filtro : ''; ?>" style="display:flex; align-items:center; gap:2px;">
+                                <input type="hidden" name="guardar_orden" value="1">
+                                <input type="hidden" name="cliente_id" value="<?php echo $row['id']; ?>">
+                                <input type="number" name="num_orden" value="<?php echo $row['orden']; ?>" style="width: 45px; padding: 4px; text-align: center; font-weight: bold; border: 1px solid #ccc; border-radius: 4px;">
+                                <button type="submit" style="background: #6c757d; color: white; border: none; padding: 5px; border-radius: 4px; cursor: pointer; font-size: 10px;">💾</button>
+                            </form>
                         </td>
-                    </tr>
-                <?php } 
-                } else { ?>
-                    <tr>
-                        <td colspan="7" style="padding: 30px; text-align: center; color: #999;">No se encontraron clientes registrados.</td>
+
+                        <td style="padding: 12px; font-weight: bold;"><?php echo htmlspecialchars($row['nombre']); ?></td>
+                        <td style="padding: 12px; color: #555;"><?php echo htmlspecialchars($row['direccion']); ?></td>
+                        <td style="padding: 12px;"><span style="background: #e2e8f0; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: boldStream;"><?php echo htmlspecialchars($row['dias_reparto']); ?></span></td>
+                        <td style="padding: 12px; text-align: right; font-weight: bold; color: <?php echo $row['deuda_dinero'] > 0 ? '#dc3545' : '#28a745'; ?>;">
+                            $<?php echo number_format($row['deuda_dinero'], 2, ',', '.'); ?>
+                        </td>
+                        <td style="padding: 12px; text-align: center;">
+                            <a href="cliente.php?id=<?php echo $row['id']; ?>" style="background: #0d6efd; color: white; padding: 6px 12px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 13px;">👁️ Ver Ficha</a>
+                        </td>
                     </tr>
                 <?php } ?>
             </tbody>

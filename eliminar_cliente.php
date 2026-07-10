@@ -1,34 +1,21 @@
- <?php
-session_start();
+<?php
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
 
-if (!isset($_SESSION['usuario'])) {
-    header('Location: login.php');
-    exit;
-}
+session_start();
+if (!isset($_SESSION['usuario'])) { header("Location: login.php"); exit; }
+
 include 'conexion.php';
 
-$id = $_GET['id'];
+$id = isset($_GET['id']) ? intval($_GET['id']) : 0;
 
-$conexion->query("
-DELETE FROM cliente_dias
-WHERE cliente_id = '$id'
-");
+if ($id > 0) {
+    // 1. Primero borramos el historial de movimientos de este cliente para evitar errores de claves foráneas
+    $conexion->query("DELETE FROM historial_movimientos WHERE cliente_id = '$id'");
+    
+    // 2. Borramos al cliente
+    $conexion->query("DELETE FROM clientes WHERE id = '$id'");
+}
 
-$conexion->query("
-DELETE FROM historial_movimientos
-WHERE cliente_id = '$id'
-");
-
-$conexion->query("
-DELETE FROM clientes
-WHERE id = '$id'
-");
-
-echo "Cliente eliminado correctamente";
-?>
-
-<br><br>
-
-<a href="clientes.php">
-Volver a clientes
-</a>
+header("Location: clientes.php");
+exit;
